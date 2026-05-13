@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robot OS | Command Center</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Roslibjs for ROS 2 connection -->
+    <script src="https://cdn.jsdelivr.net/npm/roslib@1/build/roslib.min.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 font-sans">
+
+    <div class="max-w-6xl mx-auto p-6">
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-10 border-b border-slate-700 pb-6">
+            <div>
+                <h1 class="text-3xl font-bold tracking-tight text-blue-400">ROBOT COMMAND</h1>
+                <p class="text-slate-400">Autonomous SLAM Explorer Interface</p>
+            </div>
+            <div id="status-badge" class="px-4 py-2 rounded-full bg-slate-800 border border-slate-600 text-sm flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-red-500 animate-pulse"></span>
+                <span id="status-text">Disconnected</span>
+            </div>
+        </header>
+
+        <main class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            
+            <!-- Map Visualization Placeholder -->
+            <section class="md:col-span-2 bg-slate-800 rounded-xl p-4 border border-slate-700 min-h-[400px] flex flex-col">
+                <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4">Live SLAM Map</h3>
+                <div class="flex-grow bg-slate-900 rounded border border-slate-700 flex items-center justify-center relative overflow-hidden">
+                    <!-- In a full project, <canvas id="map-canvas"></canvas> would go here -->
+                    <div class="text-center text-slate-600">
+                        <svg class="w-12 h-12 mx-auto mb-2 opacity-20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"></path></svg>
+                        <p class="text-xs italic">Waiting for /map topic data...</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Controls & Telemetry -->
+            <section class="space-y-6">
+                
+                <!-- Telemetry Card -->
+                <div class="bg-slate-800 rounded-xl p-6 border border-slate-700">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4">Telemetry</h3>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div class="bg-slate-900 p-3 rounded border border-slate-700">
+                            <span class="block text-xs text-slate-500">Linear X</span>
+                            <span id="pos-x" class="text-xl font-mono text-blue-400">0.00</span>
+                        </div>
+                        <div class="bg-slate-900 p-3 rounded border border-slate-700">
+                            <span class="block text-xs text-slate-500">Angular Z</span>
+                            <span id="pos-z" class="text-xl font-mono text-blue-400">0.00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Manual Override -->
+                <div class="bg-slate-800 rounded-xl p-6 border border-slate-700">
+                    <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-500 mb-4">Manual Override</h3>
+                    <div class="grid grid-cols-3 gap-2">
+                        <div></div>
+                        <button onclick="move(0.5, 0)" class="p-4 bg-slate-700 rounded hover:bg-blue-600 transition-colors">▲</button>
+                        <div></div>
+                        <button onclick="move(0, 0.5)" class="p-4 bg-slate-700 rounded hover:bg-blue-600 transition-colors">◀</button>
+                        <button onclick="move(0, 0)" class="p-4 bg-red-900 rounded hover:bg-red-700 transition-colors font-bold text-xs uppercase">Stop</button>
+                        <button onclick="move(0, -0.5)" class="p-4 bg-slate-700 rounded hover:bg-blue-600 transition-colors">▶</button>
+                        <div></div>
+                        <button onclick="move(-0.5, 0)" class="p-4 bg-slate-700 rounded hover:bg-blue-600 transition-colors">▼</button>
+                        <div></div>
+                    </div>
+                    <p class="mt-4 text-[10px] text-slate-500 text-center uppercase tracking-widest">Publishing to /cmd_vel</p>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <script>
+        // 1. Initialize Connection
+        const ros = new ROSLIB.Ros({
+            url: 'ws://localhost:9090'
+        });
+
+        const statusText = document.getElementById('status-text');
+        const statusBadge = document.querySelector('#status-badge span');
+
+        ros.on('connection', () => {
+            statusText.innerText = 'Connected';
+            statusBadge.classList.replace('bg-red-500', 'bg-green-500');
+        });
+
+        ros.on('error', () => {
+            statusText.innerText = 'Error';
+            statusBadge.classList.replace('bg-green-500', 'bg-red-500');
+        });
+
+        // 2. Setup Publisher for Movement
+        const cmdVel = new ROSLIB.Topic({
+            ros: ros,
+            name: '/cmd_vel',
+            messageType: 'geometry_msgs/msg/Twist'
+        });
+
+        function move(linear, angular) {
+            const twist = new ROSLIB.Message({
+                linear: { x: linear, y: 0, z: 0 },
+                angular: { x: 0, y: 0, z: angular }
+            });
+            cmdVel.publish(twist);
+            
+            // Update UI feedback
+            document.getElementById('pos-x').innerText = linear.toFixed(2);
+            document.getElementById('pos-z').innerText = angular.toFixed(2);
+        }
+    </script>
+</body>
+</html>
